@@ -11,10 +11,8 @@ A Python-based **Cloud Security Posture Management (CSPM)** tool for Google Clou
 
 ## Architecture
 
-```
 <img width="1254" height="1254" alt="image" src="https://github.com/user-attachments/assets/10449f4d-5ee3-44d7-aefe-438893caada0" />
 
-```
 
 ---
 
@@ -52,10 +50,10 @@ A Python-based **Cloud Security Posture Management (CSPM)** tool for Google Clou
 
 The decision tree the finding engine runs for every bucket's IAM policy:
 
-```
+
 <img width="1254" height="1254" alt="image" src="https://github.com/user-attachments/assets/b57bfbab-b09e-4df6-8cdd-b3643a8bfeb4" />
 
-```
+
 
 > The same pattern repeats independently for UBLA, PAP, legacy ACLs, versioning, and logging — each check is isolated, so a single bucket can produce multiple findings.
 
@@ -79,10 +77,9 @@ The decision tree the finding engine runs for every bucket's IAM policy:
 
 ## Project structure
 
-```
+
 <img width="1254" height="1254" alt="image" src="https://github.com/user-attachments/assets/2b822129-0bdd-48de-a15a-0ad62e3f4d64" />
 
-```
 
 ---
 
