@@ -16,7 +16,10 @@ def check_public_authenticated_access(bucket):
         if "allAuthenticatedUsers" in binding["members"]:
             return True
     return False
-
+def check_ubla(bucket):
+    if bucket.iam_configuration.uniform_bucket_level_access_enabled:
+        return False
+    return True
 if __name__ == "__main__":
     client = storage.Client(project="gcp-cspm-scanner")
     buckets = list(client.list_buckets())
@@ -24,5 +27,7 @@ if __name__ == "__main__":
     for bucket in buckets:
         is_public = check_public_access(bucket)
         is_authenticated = check_public_authenticated_access(bucket)
-        print(f"{bucket.name}: public={is_public}")
-        print(f"{bucket.name}: public={is_authenticated}")
+        is_ubla = check_ubla(bucket)
+        print(f"{bucket.name}: allUsers={is_public}")
+        print(f"{bucket.name}: allAuthenticatedUsers={is_authenticated}")
+        print(f"{bucket.name}: ubla_disabled={is_ubla}")
