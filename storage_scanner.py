@@ -1,5 +1,6 @@
 import argparse
 import json
+import sys
 from google.cloud import storage
 
 FINDING_META = {
@@ -172,3 +173,4 @@ if __name__ == "__main__":
 
     with open(args.output, "w") as f:
         json.dump(findings, f, indent=4)
+    sys.exit(1 if findings else 0)
