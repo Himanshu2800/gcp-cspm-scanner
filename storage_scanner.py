@@ -20,6 +20,10 @@ def check_ubla(bucket):
     if bucket.iam_configuration.uniform_bucket_level_access_enabled:
         return False
     return True
+def check_pap(bucket):
+    if bucket.iam_configuration.public_access_prevention == "enforced":
+        return False
+    return True
 if __name__ == "__main__":
     client = storage.Client(project="gcp-cspm-scanner")
     buckets = list(client.list_buckets())
@@ -28,6 +32,8 @@ if __name__ == "__main__":
         is_public = check_public_access(bucket)
         is_authenticated = check_public_authenticated_access(bucket)
         is_ubla = check_ubla(bucket)
+        is_pap = check_pap(bucket)
         print(f"{bucket.name}: allUsers={is_public}")
         print(f"{bucket.name}: allAuthenticatedUsers={is_authenticated}")
         print(f"{bucket.name}: ubla_disabled={is_ubla}")
+        print(f"{bucket.name}: pap_disabled={is_pap}")
