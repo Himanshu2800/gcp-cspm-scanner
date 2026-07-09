@@ -24,6 +24,11 @@ def check_pap(bucket):
     if bucket.iam_configuration.public_access_prevention == "enforced":
         return False
     return True
+def check_versioning(bucket):
+    if bucket.versioning_enabled:
+        return False
+    return True
+
 if __name__ == "__main__":
     client = storage.Client(project="gcp-cspm-scanner")
     buckets = list(client.list_buckets())
@@ -33,7 +38,9 @@ if __name__ == "__main__":
         is_authenticated = check_public_authenticated_access(bucket)
         is_ubla = check_ubla(bucket)
         is_pap = check_pap(bucket)
+        is_versioning = check_versioning(bucket)
         print(f"{bucket.name}: allUsers={is_public}")
         print(f"{bucket.name}: allAuthenticatedUsers={is_authenticated}")
         print(f"{bucket.name}: ubla_disabled={is_ubla}")
         print(f"{bucket.name}: pap_disabled={is_pap}")
+        print(f"{bucket.name}: versioning_disabled={is_versioning}")
