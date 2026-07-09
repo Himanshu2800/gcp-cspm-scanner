@@ -1,3 +1,4 @@
+import argparse
 import json
 from google.cloud import storage
 
@@ -103,10 +104,7 @@ def check_logging(bucket):
     return None
 
 
-if __name__ == "__main__":
-    client = storage.Client(project="gcp-cspm-scanner")
-    buckets = list(client.list_buckets())
-
+def scan_bucket(bucket):
     findings = []
 
     checks = [
@@ -118,10 +116,59 @@ if __name__ == "__main__":
         check_logging,
     ]
 
+    for check in checks:
+        finding = check(bucket)
+        if finding is not None:
+            findings.append(finding)
+
+    return findings
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="GCP Cloud Storage CSPM Scanner")
+
+    parser.add_argument(
+        "--project",
+        required=True,
+        help="GCP project ID to scan"
+    )
+
+    parser.add_argument(
+        "--output",
+        default="findings.json",
+        help="Output file to save findings (default: findings.json)"
+    )
+
+    parser.add_argument(
+        "--min-severity",
+        choices=["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+        default="LOW",
+        help="Minimum severity of findings to include (default: LOW)"
+    )
+
+    args = parser.parse_args()
+
+    severity_order = {
+        "LOW": 1,
+        "MEDIUM": 2,
+        "HIGH": 3,
+        "CRITICAL": 4
+    }
+
+    client = storage.Client(project=args.project)
+    buckets = list(client.list_buckets())
+
+    findings = []
+
     for bucket in buckets:
-        for check in checks:
-            finding = check(bucket)
-            if finding is not None:
-                findings.append(finding)
+        findings.extend(scan_bucket(bucket))
+
+    findings = [
+        finding for finding in findings
+        if severity_order[finding["severity"]] >= severity_order[args.min_severity]
+    ]
 
     print(json.dumps(findings, indent=4))
+
+    with open(args.output, "w") as f:
+        json.dump(findings, f, indent=4)
