@@ -1,4 +1,4 @@
-"""FastAPI entrypoint for the AI-Powered GCP-CSPM Platform."""
+"""FastAPI entrypoint for the AI-Integrated GCP-CSPM Platform."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ async def lifespan(_: FastAPI):
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
-        title="AI-Powered GCP-CSPM Platform API",
+        title="AI-Integrated GCP-CSPM Platform API",
         version="2.0.0",
         description=(
             "Deterministic Python Cloud Storage CSPM scanner wrapped with "
