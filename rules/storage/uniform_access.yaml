@@ -1,0 +1,9 @@
+service: storage
+rules:
+  - check_id: UBLA_DISABLED
+    severity: MEDIUM
+    legacy_cis_control: CIS-GCP-5.2
+    control_id: CIS-GCP-5.2
+    category: ACCESS_CONTROL
+    title: "Uniform Bucket-Level Access (UBLA) is disabled"
+    rationale: Fine-grained ACLs conflict with IAM policies and complicate permission auditing.

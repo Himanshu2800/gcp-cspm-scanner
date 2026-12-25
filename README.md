@@ -278,12 +278,54 @@ GCP has security primitives that don't exist in AWS, making it a distinct and un
 
 ---
 
+## AI-Powered Platform (v2.0 — `feat/ai-platform-v2`)
+
+This repository is evolving from a deterministic CLI scanner into a full **AI-Powered GCP-CSPM Platform**:
+
+- **Deterministic detection stays the source of truth** (`scanners/gcp_storage_scanner.py` + `rules/`). The LLM never decides whether a resource is secure or modifies severity/status.
+- **Normalization & Risk Engine** (`core/normalizer.py`, `core/risk_engine.py`, `core/scan_diff.py`): converts v1 JSON findings into deduplicated v2 records, reconciles official **CIS GCP v2.0/v3.0 (`5.1`, `5.2`)** vs **Extended GCP Best Practices (`GCP-GCS-BP-PAP`, `GCP-GCS-BP-VERSIONING`, `GCP-GCS-BP-LOGGING`)**, computes deterministic 0–100 risk scores, and prevents partial-scan false resolution.
+- **Guardrailed AI Layer** (`ai/`): uses the official **`google-genai`** SDK (`gemini-helium` default, `gemini-embedding-2` at 768 dims) with secret redaction (`ai/redactor.py`), XML untrusted-data fencing (`ai/prompt_templates.py`), strict `gcloud` command allowlist validation (`ai/response_validator.py`), evidence-hash caching, and mandatory human approval (zero auto-execution on GCP). When no `GEMINI_API_KEY` is configured, it runs in honest `offline_fallback` mode clearly labelled in the API and UI.
+- **Hybrid SQL + pgvector RAG** (`rag/`): deterministic intent routing sends exact counts, filters, and scan-history diffs to SQL, compliance/doc questions to `pgvector` (with pure-Python cosine fallback on SQLite), and blocks prompt-injection attempts.
+- **FastAPI + PostgreSQL (`pgvector`) + React Dashboard** (`backend/`, `database/`, `frontend/`): longitudinal `7 → 3 → 0` posture tracking, split-pane **Verified Scanner Evidence vs AI Analysis**, human remediation queue, compliance crosswalk, scan diffing, Markdown/JSON report exports, and immutable audit logs.
+- **Least-Privilege Scanner Role Tip:** Prefer `roles/iam.securityReviewer` + `roles/storage.legacyBucketReader` (metadata-only, no object read) over `roles/storage.objectViewer`, and **Workload Identity Federation** in `.github/workflows/cspm-scan.yml` over static `key.json` files.
+
+### Quickstart (Docker Compose — PostgreSQL + `pgvector`)
+
+```bash
+cp .env.example .env
+# Optional: set AI_PROVIDER=gemini and GEMINI_API_KEY=... in .env
+docker compose up --build
+```
+
+Open `http://localhost:5173` (API docs at `http://localhost:8000/docs`).
+
+### Local Dev Quickstart (SQLite, No Postgres Required)
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest -v && ruff check scanners core database rag ai backend tests
+uvicorn backend.main:app --reload --port 8000
+# In another shell:
+cd frontend && npm install && npm run dev
+```
+
+### Merging Your Local v1 Baseline Files
+
+If your original `scanners/gcp_storage_scanner.py` and `lab/main.tf` live on your workstation (`C:\Users\Himanshu\Desktop\gcp-cspm-scanner`), keep your exact scanner file as long as it outputs the v1 JSON schema above (and expose `scan_project(project_id)` for live API scans). Merge `lab/logging_bucket.tf` alongside `lab/main.tf` to resolve the remaining 3 logging findings, run `terraform plan` to reconcile state, and import your real JSON reports via `POST /api/v1/scans/import` or the dashboard **Import v1 JSON** modal.
+
+> Sample fixtures in `tests/fixtures/` (`scan_before_7_findings.json`, `scan_after_3_logging.json`, `scan_clean_0_findings.json`) are synthetic samples matching the reported `7 → 3 → 0` counts for offline demos and tests.
+
+---
+
 ## References
 
 - [CIS GCP Foundations Benchmark v2.0](https://www.cisecurity.org/benchmark/google_cloud_computing_platform)
 - [google-cloud-storage Python SDK](https://cloud.google.com/python/docs/reference/storage/latest)
+- [Google Gen AI Python SDK (`google-genai`)](https://googleapis.github.io/python-genai/)
 - [MITRE ATT&CK Cloud Matrix](https://attack.mitre.org/matrices/enterprise/cloud/)
 
 ---
 
 MIT License
+

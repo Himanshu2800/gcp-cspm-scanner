@@ -1,0 +1,9 @@
+service: storage
+rules:
+  - check_id: LOGGING_DISABLED
+    severity: LOW
+    legacy_cis_control: CIS-GCP-5.5
+    control_id: GCP-GCS-BP-LOGGING
+    category: LOGGING
+    title: "Bucket access logging is disabled"
+    rationale: Lack of access logging degrades incident detection, forensic investigation, and audit evidence.

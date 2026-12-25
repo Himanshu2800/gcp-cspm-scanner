@@ -1,0 +1,3 @@
+project_id         = "gcp-cspm-scanner-508611"
+region             = "us-central1"
+log_retention_days = 90
