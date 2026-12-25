@@ -1,0 +1,16 @@
+{
+  "scan_metadata": {
+    "project_id": "gcp-cspm-scanner-508611",
+    "scanner": "gcs-public-bucket-scanner v1.0",
+    "scanned_at": "2026-12-25T10:00:00+00:00",
+    "total_findings": 0,
+    "severity_counts": {
+      "CRITICAL": 0,
+      "HIGH": 0,
+      "MEDIUM": 0,
+      "LOW": 0
+    },
+    "fixture_source": "synthetic_target_clean_state_for_phase0_demo"
+  },
+  "findings": []
+}
