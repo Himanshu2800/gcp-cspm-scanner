@@ -25,6 +25,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://cspm:${POSTGRES_PASSWORD:-cspm_local_dev_pw}@db:5432/gcp_cspm_ai
       GCP_PROJECT_ID: ${GCP_PROJECT_ID:-gcp-cspm-scanner-508611}
+      AUTH_MODE: ${AUTH_MODE:-dev_local}
       AI_PROVIDER: ${AI_PROVIDER:-offline_fallback}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-helium}

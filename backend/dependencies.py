@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass
@@ -24,11 +25,19 @@ class Actor:
 
 def get_current_actor(authorization: str | None = Header(default=None)) -> Actor:
     settings = get_settings()
-    if settings.auth_mode == "dev_local" and not authorization:
-        return Actor(subject="local-admin", role="ADMIN")
+    if not authorization:
+        # K_SERVICE is set by Cloud Run: never grant anonymous admin there.
+        if settings.auth_mode == "dev_local" and not os.getenv("K_SERVICE"):
+            return Actor(subject="local-admin", role="ADMIN")
+        if settings.auth_mode == "demo_readonly":
+            return Actor(subject="anonymous", role="VIEWER")
 
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing bearer token")
+
+    secret = settings.jwt_secret_key
+    if len(secret) < 32 or secret.startswith("change-me"):
+        raise HTTPException(status_code=503, detail="Server JWT_SECRET_KEY is not configured")
 
     token = authorization.split(" ", 1)[1].strip()
     try:

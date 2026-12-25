@@ -41,6 +41,7 @@ def ingest_scan_report(
     db: Session,
     raw_report: dict[str, Any],
     actor: str = "system",
+    can_resolve: bool = True,
 ) -> Scan:
     """Validate, normalize, diff, and persist a v1 scan JSON report transactionally."""
     seed_compliance_controls(db)
@@ -99,7 +100,7 @@ def ingest_scan_report(
     transitions = compute_scan_diff(
         existing_by_fp=existing_by_fp,
         current_fps=current_by_fp.keys(),
-        scan_completed_cleanly=(norm.status == "COMPLETED"),
+        scan_completed_cleanly=can_resolve and norm.status == "COMPLETED",
     )
 
     for diff in transitions:

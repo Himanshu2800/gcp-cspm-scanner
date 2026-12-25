@@ -3,15 +3,23 @@
 from __future__ import annotations
 
 import re
+import shlex
 from dataclasses import dataclass, field
 
 from core.finding_schema import AIFindingAnalysis, AIRemediationProposal
 
-FORBIDDEN_SHELL_TOKENS = (";", "&&", "||", "|", "`", "$(", ">", "<", "\n", "\r")
-FORBIDDEN_GCLOUD_VERBS = re.compile(
-    r"\b(rm|delete|rb|remove-all|set-iam-policy|--recursive|--all-objects|keys\s+create)\b",
-    re.I,
-)
+SAFE_CHARS_RE = re.compile(r"[A-Za-z0-9 ._:/=-]+")
+ALLOWED_FLAGS = {
+    "describe": {"--project"},
+    "update": {
+        "--project",
+        "--uniform-bucket-level-access",
+        "--public-access-prevention",
+        "--versioning",
+        "--log-bucket",
+    },
+    "remove-iam-policy-binding": {"--project", "--member", "--role"},
+}
 SECRET_LEAK_RE = re.compile(r"(AIza[0-9A-Za-z\-_]{20,}|BEGIN [A-Z ]*PRIVATE KEY|GEMINI_API_KEY\s*=)", re.I)
 
 
@@ -56,6 +64,7 @@ def validate_remediation_proposal(
     proposal: AIRemediationProposal,
     expected_fingerprint: str,
     expected_bucket_name: str,
+    expected_project_id: str | None = None,
 ) -> ValidationResult:
     notes: list[str] = []
     expected_uri = f"gs://{expected_bucket_name}"
@@ -73,14 +82,33 @@ def validate_remediation_proposal(
         cmd = cmd_obj.command.strip()
         if SECRET_LEAK_RE.search(cmd):
             notes.append(f"Command[{idx}] contains potential secret pattern.")
-        for token in FORBIDDEN_SHELL_TOKENS:
-            if token in cmd:
-                notes.append(f"Command[{idx}] contains forbidden shell control token '{token.strip() or 'newline'}'.")
-        if not cmd.startswith("gcloud storage buckets "):
-            notes.append(f"Command[{idx}] violates allowlist prefix 'gcloud storage buckets ': {cmd[:60]}")
-        if expected_uri not in cmd:
-            notes.append(f"Command[{idx}] does not reference exact target bucket '{expected_uri}'.")
-        if FORBIDDEN_GCLOUD_VERBS.search(cmd):
-            notes.append(f"Command[{idx}] contains blocked destructive/unsafe verb.")
+        problem = _check_command(cmd, expected_uri, expected_project_id)
+        if problem:
+            notes.append(f"Command[{idx}] {problem}")
 
     return ValidationResult(passed=len(notes) == 0, notes=notes)
+
+
+def _check_command(cmd: str, uri: str, project_id: str | None) -> str | None:
+    """Allow only known command shapes; anything else is rejected."""
+    if not SAFE_CHARS_RE.fullmatch(cmd):
+        return "contains characters that are not allowed."
+    parts = shlex.split(cmd)
+    if len(parts) < 5 or parts[:3] != ["gcloud", "storage", "buckets"]:
+        return "is not a 'gcloud storage buckets' command."
+    verb, target, flags = parts[3], parts[4], parts[5:]
+    if verb not in ALLOWED_FLAGS:
+        return f"uses a blocked subcommand: {verb}"
+    if target != uri:
+        return f"does not target exactly {uri}."
+    for flag in flags:
+        name, _, value = flag.partition("=")
+        if name not in ALLOWED_FLAGS[verb]:
+            return f"uses a blocked flag: {name}"
+        if name == "--member" and value not in ("allUsers", "allAuthenticatedUsers"):
+            return "may only remove public members."
+        if project_id and name == "--project" and value != project_id:
+            return "targets a different project."
+        if project_id and name == "--log-bucket" and value != f"gs://{project_id}-cspm-access-logs":
+            return "sends logs to an unexpected bucket."
+    return None

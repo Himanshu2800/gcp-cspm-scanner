@@ -13,6 +13,7 @@ import yaml
 
 from core.config import REPO_ROOT
 from core.finding_schema import NormalizedFindingV2, NormalizedScanV2, V1Finding, V1ScanReport
+from core.remediation_templates import build_remediation
 from core.risk_engine import score_finding
 from core.severity import empty_severity_counts
 
@@ -101,7 +102,9 @@ def normalize_v1_finding(item: V1Finding, crosswalk: dict[str, Any] | None = Non
         severity=item.severity,
         title=item.title,
         description=item.description,
-        static_remediation=item.remediation,
+        static_remediation=build_remediation(
+            check_id, item.bucket_name, item.project_id, str(item.extra.get("role", ""))
+        ),
         evidence=item.extra,
         evidence_hash=evidence_hash,
         labels=labels,

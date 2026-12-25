@@ -16,8 +16,14 @@ const BASE = '/api/v1';
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(sessionStorage.getItem('cspm_token')
+        ? { Authorization: `Bearer ${sessionStorage.getItem('cspm_token')}` }
+        : {}),
+      ...(init?.headers ?? {}),
+    },
   });
   if (!res.ok) {
     let message = `HTTP ${res.status}`;

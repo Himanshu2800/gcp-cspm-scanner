@@ -79,10 +79,10 @@ def start_scan(
 def import_scan(
     req: ImportScanRequest,
     db: Session = Depends(get_db),
-    actor: Actor = Depends(require_role("ANALYST")),
+    actor: Actor = Depends(require_role("ADMIN")),
 ):
     try:
-        scan = ingest_scan_report(db, req.report, actor=actor.subject)
+        scan = ingest_scan_report(db, req.report, actor=actor.subject, can_resolve=False)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid v1 scan report: {exc}") from exc
     return _serialize_scan(scan)
@@ -91,7 +91,7 @@ def import_scan(
 @router.post("/import-clean-demo")
 def import_clean_demo_fixture(
     db: Session = Depends(get_db),
-    actor: Actor = Depends(require_role("ANALYST")),
+    actor: Actor = Depends(require_role("ADMIN")),
 ):
     fixture_path = REPO_ROOT / "tests" / "fixtures" / "scan_clean_0_findings.json"
     if not fixture_path.exists():

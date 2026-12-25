@@ -90,5 +90,6 @@ def generate_remediation(
         proposal,
         expected_fingerprint=finding["fingerprint"],
         expected_bucket_name=finding["resource_name"],
+        expected_project_id=finding.get("project_id"),
     )
     return proposal, validation
