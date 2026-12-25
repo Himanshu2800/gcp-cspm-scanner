@@ -1,7 +1,7 @@
 [project]
 name = "gcp-cspm-ai"
 version = "2.0.0"
-description = "AI-Powered GCP Cloud Security Posture Management Platform"
+description = "AI-Integrated GCP Cloud Security Posture Management Platform"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]

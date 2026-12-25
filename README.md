@@ -278,9 +278,9 @@ GCP has security primitives that don't exist in AWS, making it a distinct and un
 
 ---
 
-## AI-Powered Platform (v2.0 — `feat/ai-platform-v2`)
+## AI-Integrated Platform (v2.0 — `feat/ai-platform-v2`)
 
-This repository is evolving from a deterministic CLI scanner into a full **AI-Powered GCP-CSPM Platform**:
+This repository is evolving from a deterministic CLI scanner into a full **AI-Integrated GCP-CSPM Platform**:
 
 - **Deterministic detection stays the source of truth** (`scanners/gcp_storage_scanner.py` + `rules/`). The LLM never decides whether a resource is secure or modifies severity/status.
 - **Normalization & Risk Engine** (`core/normalizer.py`, `core/risk_engine.py`, `core/scan_diff.py`): converts v1 JSON findings into deduplicated v2 records, reconciles official **CIS GCP v2.0/v3.0 (`5.1`, `5.2`)** vs **Extended GCP Best Practices (`GCP-GCS-BP-PAP`, `GCP-GCS-BP-VERSIONING`, `GCP-GCS-BP-LOGGING`)**, computes deterministic 0–100 risk scores, and prevents partial-scan false resolution.
