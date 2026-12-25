@@ -13,6 +13,7 @@ import yaml
 
 from core.config import REPO_ROOT
 from core.finding_schema import NormalizedFindingV2, NormalizedScanV2, V1Finding, V1ScanReport
+from core.remediation_templates import build_canonical_remediation, is_valid_bucket_name
 from core.risk_engine import score_finding
 from core.severity import empty_severity_counts
 
@@ -69,11 +70,25 @@ def normalize_v1_finding(item: V1Finding, crosswalk: dict[str, Any] | None = Non
     is_official = bool(controls.get(control_id, {}).get("is_official_cis", False))
     category = categories.get(check_id, "CONFIGURATION")
 
+    safe_bucket = item.bucket_name if is_valid_bucket_name(item.bucket_name) else ""
     safe_url = (
         item.resource_url
-        if item.resource_url.startswith(ALLOWED_CONSOLE_PREFIX)
-        else f"https://console.cloud.google.com/storage/browser/{item.bucket_name}"
+        if item.resource_url.startswith(ALLOWED_CONSOLE_PREFIX) and safe_bucket
+        else (f"https://console.cloud.google.com/storage/browser/{safe_bucket}" if safe_bucket else "")
     )
+
+    # Always generate remediation from trusted canonical templates — never echo untrusted JSON text!
+    try:
+        canonical_remediation = build_canonical_remediation(
+            check_id=check_id,
+            bucket_name=item.bucket_name,
+            project_id=item.project_id,
+            evidence=item.extra,
+        )
+    except ValueError:
+        canonical_remediation = (
+            "Untrusted or invalid resource identifier; inspect manually in Google Cloud Console."
+        )
 
     labels = _extract_labels(item.extra)
     evidence_hash = _canonical_hash(
@@ -101,7 +116,7 @@ def normalize_v1_finding(item: V1Finding, crosswalk: dict[str, Any] | None = Non
         severity=item.severity,
         title=item.title,
         description=item.description,
-        static_remediation=item.remediation,
+        static_remediation=canonical_remediation,
         evidence=item.extra,
         evidence_hash=evidence_hash,
         labels=labels,
@@ -115,7 +130,10 @@ def normalize_v1_finding(item: V1Finding, crosswalk: dict[str, Any] | None = Non
     return normalized
 
 
-def normalize_v1_report(raw_report: dict[str, Any] | V1ScanReport) -> NormalizedScanV2:
+def normalize_v1_report(
+    raw_report: dict[str, Any] | V1ScanReport,
+    source_type: str = "imported_json",
+) -> NormalizedScanV2:
     """Validate, normalize, deduplicate, and deterministically score a v1 scan JSON report."""
     report = raw_report if isinstance(raw_report, V1ScanReport) else V1ScanReport.model_validate(raw_report)
     cw = load_compliance_crosswalk()
@@ -135,6 +153,7 @@ def normalize_v1_report(raw_report: dict[str, Any] | V1ScanReport) -> Normalized
     scanner_name, scanner_version = _parse_scanner_name_version(report.scan_metadata.scanner)
     partial_errors = report.scan_metadata.partial_errors or []
     status = "PARTIAL_ERROR" if partial_errors else "COMPLETED"
+    buckets_scanned = report.scan_metadata.buckets_scanned or []
 
     return NormalizedScanV2(
         project_id=report.scan_metadata.project_id,
@@ -144,6 +163,8 @@ def normalize_v1_report(raw_report: dict[str, Any] | V1ScanReport) -> Normalized
         total_findings=len(normalized_findings),
         severity_counts=counts,
         status=status,
+        source_type=source_type,  # type: ignore[arg-type]
+        buckets_scanned=buckets_scanned,
         partial_errors=partial_errors,
         fixture_source=report.scan_metadata.fixture_source,
         findings=normalized_findings,

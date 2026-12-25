@@ -1,4 +1,4 @@
-"""Deterministic validator for AI-generated analyses and remediation commands."""
+"""Deterministic validator for AI-generated analyses and shlex-validated remediation commands."""
 
 from __future__ import annotations
 
@@ -6,12 +6,8 @@ import re
 from dataclasses import dataclass, field
 
 from core.finding_schema import AIFindingAnalysis, AIRemediationProposal
+from core.remediation_templates import validate_gcloud_bucket_command
 
-FORBIDDEN_SHELL_TOKENS = (";", "&&", "||", "|", "`", "$(", ">", "<", "\n", "\r")
-FORBIDDEN_GCLOUD_VERBS = re.compile(
-    r"\b(rm|delete|rb|remove-all|set-iam-policy|--recursive|--all-objects|keys\s+create)\b",
-    re.I,
-)
 SECRET_LEAK_RE = re.compile(r"(AIza[0-9A-Za-z\-_]{20,}|BEGIN [A-Z ]*PRIVATE KEY|GEMINI_API_KEY\s*=)", re.I)
 
 
@@ -56,6 +52,8 @@ def validate_remediation_proposal(
     proposal: AIRemediationProposal,
     expected_fingerprint: str,
     expected_bucket_name: str,
+    expected_project_id: str | None = None,
+    allowed_check_id: str | None = None,
 ) -> ValidationResult:
     notes: list[str] = []
     expected_uri = f"gs://{expected_bucket_name}"
@@ -69,18 +67,21 @@ def validate_remediation_proposal(
     if not proposal.requires_human_approval or proposal.auto_execute_allowed:
         notes.append("Remediation must enforce requires_human_approval=True and auto_execute_allowed=False.")
 
+    if not proposal.cli_commands:
+        notes.append("Remediation must include at least one validated command.")
+
     for idx, cmd_obj in enumerate(proposal.cli_commands):
         cmd = cmd_obj.command.strip()
         if SECRET_LEAK_RE.search(cmd):
             notes.append(f"Command[{idx}] contains potential secret pattern.")
-        for token in FORBIDDEN_SHELL_TOKENS:
-            if token in cmd:
-                notes.append(f"Command[{idx}] contains forbidden shell control token '{token.strip() or 'newline'}'.")
-        if not cmd.startswith("gcloud storage buckets "):
-            notes.append(f"Command[{idx}] violates allowlist prefix 'gcloud storage buckets ': {cmd[:60]}")
-        if expected_uri not in cmd:
-            notes.append(f"Command[{idx}] does not reference exact target bucket '{expected_uri}'.")
-        if FORBIDDEN_GCLOUD_VERBS.search(cmd):
-            notes.append(f"Command[{idx}] contains blocked destructive/unsafe verb.")
+        check = validate_gcloud_bucket_command(
+            command=cmd,
+            expected_bucket_name=expected_bucket_name,
+            expected_project_id=expected_project_id,
+            allowed_check_id=allowed_check_id,
+        )
+        if not check.valid:
+            for err in check.errors:
+                notes.append(f"Command[{idx}] rejected: {err}")
 
     return ValidationResult(passed=len(notes) == 0, notes=notes)

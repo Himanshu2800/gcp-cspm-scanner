@@ -10,6 +10,16 @@ export interface HealthStatus {
   knowledge_chunks: number;
 }
 
+export interface AuthActor {
+  subject: string;
+  role: 'VIEWER' | 'ANALYST' | 'ADMIN';
+}
+
+export interface LoginResponse extends AuthActor {
+  access_token: string;
+  token_type: string;
+}
+
 export interface PosturePoint {
   scan_id: string;
   label: string;

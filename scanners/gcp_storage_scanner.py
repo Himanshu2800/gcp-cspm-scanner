@@ -245,6 +245,7 @@ def build_scan_report(
     scanned_at: str | None = None,
     min_severity: str = "LOW",
     partial_errors: list[str] | None = None,
+    buckets_scanned: list[str] | None = None,
 ) -> dict[str, Any]:
     """Assemble the v1 JSON scan report contract."""
     threshold = SEVERITY_ORDER[min_severity.upper()]
@@ -263,6 +264,8 @@ def build_scan_report(
     }
     if partial_errors:
         metadata["partial_errors"] = partial_errors
+    if buckets_scanned is not None:
+        metadata["buckets_scanned"] = buckets_scanned
 
     return {
         "scan_metadata": metadata,
@@ -307,8 +310,10 @@ class GCPStorageScanner(BaseScanner):
         client = get_storage_client(project_id)
         all_findings: list[Finding] = []
         partial_errors: list[str] = []
+        buckets_scanned: list[str] = []
 
         for bucket in client.list_buckets(project=project_id):
+            buckets_scanned.append(bucket.name)
             try:
                 snapshot = _collect_bucket_snapshot(bucket)
                 all_findings.extend(evaluate_bucket_snapshot(snapshot, project_id))
@@ -321,6 +326,7 @@ class GCPStorageScanner(BaseScanner):
             scanner_label=f"{self.scanner_name} {self.scanner_version}",
             min_severity=min_severity,
             partial_errors=partial_errors or None,
+            buckets_scanned=buckets_scanned,
         )
 
 
