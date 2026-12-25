@@ -1,0 +1,9 @@
+service: storage
+rules:
+  - check_id: PAP_NOT_ENFORCED
+    severity: MEDIUM
+    legacy_cis_control: CIS-GCP-5.3
+    control_id: GCP-GCS-BP-PAP
+    category: ACCESS_CONTROL
+    title: "Public Access Prevention (PAP) is not enforced"
+    rationale: Without explicit enforcement on the bucket, inherited settings can allow accidental public bindings.

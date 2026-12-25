@@ -1,0 +1,9 @@
+service: storage
+rules:
+  - check_id: VERSIONING_DISABLED
+    severity: LOW
+    legacy_cis_control: CIS-GCP-5.4
+    control_id: GCP-GCS-BP-VERSIONING
+    category: RESILIENCE
+    title: "Object versioning is disabled"
+    rationale: Accidental deletions or malicious overwrites cannot be rolled back without prior object generations.

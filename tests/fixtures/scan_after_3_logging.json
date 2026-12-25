@@ -1,0 +1,65 @@
+{
+  "scan_metadata": {
+    "project_id": "gcp-cspm-scanner-508611",
+    "scanner": "gcs-public-bucket-scanner v1.0",
+    "scanned_at": "2026-12-18T14:30:00+00:00",
+    "total_findings": 3,
+    "severity_counts": {
+      "CRITICAL": 0,
+      "HIGH": 0,
+      "MEDIUM": 0,
+      "LOW": 3
+    },
+    "fixture_source": "synthetic_sample_matching_reported_7_3_0_counts"
+  },
+  "findings": [
+    {
+      "finding_id": "LOGGING_DISABLED::baseline-cspm-lab",
+      "bucket_name": "baseline-cspm-lab",
+      "project_id": "gcp-cspm-scanner-508611",
+      "severity": "LOW",
+      "cis_control": "CIS-GCP-5.5",
+      "title": "Bucket access logging is disabled",
+      "description": "No logging destination bucket is configured on this bucket.",
+      "remediation": "gcloud storage buckets update gs://baseline-cspm-lab --log-bucket=gs://gcp-cspm-scanner-508611-cspm-access-logs --project=gcp-cspm-scanner-508611",
+      "resource_url": "https://console.cloud.google.com/storage/browser/baseline-cspm-lab",
+      "detected_at": "2026-12-18T14:30:01+00:00",
+      "extra": {
+        "logging": null,
+        "labels": {"environment": "lab", "purpose": "baseline"}
+      }
+    },
+    {
+      "finding_id": "LOGGING_DISABLED::nohardening-cspm-lab",
+      "bucket_name": "nohardening-cspm-lab",
+      "project_id": "gcp-cspm-scanner-508611",
+      "severity": "LOW",
+      "cis_control": "CIS-GCP-5.5",
+      "title": "Bucket access logging is disabled",
+      "description": "No logging destination bucket is configured on this bucket.",
+      "remediation": "gcloud storage buckets update gs://nohardening-cspm-lab --log-bucket=gs://gcp-cspm-scanner-508611-cspm-access-logs --project=gcp-cspm-scanner-508611",
+      "resource_url": "https://console.cloud.google.com/storage/browser/nohardening-cspm-lab",
+      "detected_at": "2026-12-18T14:30:02+00:00",
+      "extra": {
+        "logging": null,
+        "labels": {"environment": "lab", "purpose": "nohardening-test"}
+      }
+    },
+    {
+      "finding_id": "LOGGING_DISABLED::public-cspm-lab",
+      "bucket_name": "public-cspm-lab",
+      "project_id": "gcp-cspm-scanner-508611",
+      "severity": "LOW",
+      "cis_control": "CIS-GCP-5.5",
+      "title": "Bucket access logging is disabled",
+      "description": "No logging destination bucket is configured on this bucket.",
+      "remediation": "gcloud storage buckets update gs://public-cspm-lab --log-bucket=gs://gcp-cspm-scanner-508611-cspm-access-logs --project=gcp-cspm-scanner-508611",
+      "resource_url": "https://console.cloud.google.com/storage/browser/public-cspm-lab",
+      "detected_at": "2026-12-18T14:30:02+00:00",
+      "extra": {
+        "logging": null,
+        "labels": {"environment": "lab", "purpose": "public-test"}
+      }
+    }
+  ]
+}

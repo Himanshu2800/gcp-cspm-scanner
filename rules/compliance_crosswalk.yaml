@@ -1,0 +1,93 @@
+# Authoritative control crosswalk reconciling README v1 labels against
+# official CIS GCP Foundations Benchmark v2.0 / v3.0 numbering.
+# Official CIS v2.0/v3.0 Section 5 defines 5.1 (public access) and 5.2 (UBLA).
+# PAP, Versioning, and GCS Usage Logging are Extended GCP Best Practices.
+
+controls:
+  CIS-GCP-5.1:
+    benchmark_name: CIS GCP Foundations Benchmark
+    benchmark_version: "2.0 / 3.0"
+    title: Ensure That Cloud Storage Bucket Is Not Anonymously or Publicly Accessible
+    is_official_cis: true
+    description: >-
+      Cloud Storage buckets must not grant IAM permissions or legacy ACLs to
+      allUsers or allAuthenticatedUsers unless explicitly approved for public hosting.
+    crosswalk_refs:
+      legacy_readme_ids: ["CIS-GCP-5.1"]
+      cwe: ["CWE-732"]
+      mitre_attack: ["T1530"]
+      nist_800_53: ["AC-3", "AC-5", "AC-6", "MP-2"]
+
+  CIS-GCP-5.2:
+    benchmark_name: CIS GCP Foundations Benchmark
+    benchmark_version: "2.0 / 3.0"
+    title: Ensure That Cloud Storage Buckets Have Uniform Bucket-Level Access Enabled
+    is_official_cis: true
+    description: >-
+      Uniform Bucket-Level Access (UBLA) disables legacy per-object ACLs so IAM
+      is the single, auditable access-control system across the bucket.
+    crosswalk_refs:
+      legacy_readme_ids: ["CIS-GCP-5.2"]
+      cwe: ["CWE-276", "CWE-732"]
+      mitre_attack: ["T1530"]
+      nist_800_53: ["AC-3", "AC-6", "MP-2"]
+
+  GCP-GCS-BP-PAP:
+    benchmark_name: Extended GCP Storage Best Practice
+    benchmark_version: "2026"
+    title: Enforce Public Access Prevention on Cloud Storage Buckets
+    is_official_cis: false
+    description: >-
+      Setting public_access_prevention to 'enforced' provides a preventive guardrail
+      independent of IAM that blocks allUsers and allAuthenticatedUsers bindings.
+      Complements Org Policy constraint storage.publicAccessPrevention.
+    crosswalk_refs:
+      legacy_readme_ids: ["CIS-GCP-5.3"]
+      cwe: ["CWE-284"]
+      mitre_attack: ["T1530"]
+      related_cis: ["CIS-GCP-5.1"]
+
+  GCP-GCS-BP-VERSIONING:
+    benchmark_name: Extended GCP Storage Best Practice
+    benchmark_version: "2026"
+    title: Enable Object Versioning for Recovery and Ransomware Resilience
+    is_official_cis: false
+    description: >-
+      Object versioning preserves prior object generations after overwrite or delete,
+      reducing recovery time after accidental deletion or destructive compromise.
+    crosswalk_refs:
+      legacy_readme_ids: ["CIS-GCP-5.4"]
+      cwe: ["CWE-693"]
+      mitre_attack: ["T1485", "T1490"]
+
+  GCP-GCS-BP-LOGGING:
+    benchmark_name: Extended GCP Storage Best Practice
+    benchmark_version: "2026"
+    title: Enable Bucket Access Logging (Complements Cloud Audit Data Access Logs)
+    is_official_cis: false
+    description: >-
+      Configure a dedicated log sink bucket (with retention policy per CIS 2.3) or
+      enable Cloud Audit Logs Data Access logging (CIS 2.1) for forensics and alerting.
+    crosswalk_refs:
+      legacy_readme_ids: ["CIS-GCP-5.5"]
+      cwe: ["CWE-778"]
+      mitre_attack: ["T1562.008"]
+      related_cis: ["CIS-GCP-2.1", "CIS-GCP-2.3"]
+
+legacy_to_accurate_control:
+  PUBLIC_IAM_ALL_USERS: CIS-GCP-5.1
+  PUBLIC_IAM_ALL_AUTH_USERS: CIS-GCP-5.1
+  LEGACY_ACL_PUBLIC: CIS-GCP-5.2
+  UBLA_DISABLED: CIS-GCP-5.2
+  PAP_NOT_ENFORCED: GCP-GCS-BP-PAP
+  VERSIONING_DISABLED: GCP-GCS-BP-VERSIONING
+  LOGGING_DISABLED: GCP-GCS-BP-LOGGING
+
+check_categories:
+  PUBLIC_IAM_ALL_USERS: PUBLIC_ACCESS
+  PUBLIC_IAM_ALL_AUTH_USERS: PUBLIC_ACCESS
+  LEGACY_ACL_PUBLIC: PUBLIC_ACCESS
+  UBLA_DISABLED: ACCESS_CONTROL
+  PAP_NOT_ENFORCED: ACCESS_CONTROL
+  VERSIONING_DISABLED: RESILIENCE
+  LOGGING_DISABLED: LOGGING

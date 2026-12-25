@@ -1,0 +1,45 @@
+# Secrets & Credentials (NEVER COMMIT)
+key.json
+*.pem
+*.key
+.env
+.env.*
+!.env.example
+*.tfvars
+!*.tfvars.example
+
+# Terraform state & caches
+*.tfstate
+*.tfstate.*
+.terraform/
+crash.log
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Local SQLite databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+npm-debug.log*
+
+# Scan output artifacts (keep curated fixtures under tests/fixtures/)
+findings.json
+scan_output*.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
