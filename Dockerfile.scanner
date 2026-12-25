@@ -1,0 +1,16 @@
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+COPY requirements-scanner.txt .
+RUN pip install --no-cache-dir -r requirements-scanner.txt
+
+COPY scanners/ ./scanners/
+COPY core/cloud_client.py ./core/cloud_client.py
+RUN touch ./core/__init__.py && useradd -m -u 10001 scanner
+USER scanner
+
+ENTRYPOINT ["python", "scanners/gcp_storage_scanner.py"]
