@@ -1,11 +1,13 @@
 import type {
   AuditLogRow,
+  AuthActor,
   ChatResponse,
   ComplianceControlRow,
   DashboardData,
   FindingDetail,
   FindingSummary,
   HealthStatus,
+  LoginResponse,
   RemediationEntry,
   ResourceRow,
   ScanDiffResult,
@@ -13,11 +15,53 @@ import type {
 } from './types';
 
 const BASE = '/api/v1';
+const TOKEN_KEY = 'cspm_jwt_token';
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+export function getToken(): string | null {
+  try {
+    return window.sessionStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setToken(token: string): void {
+  try {
+    window.sessionStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearToken(): void {
+  try {
+    window.sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = getToken();
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((init?.headers as Record<string, string> | undefined) ?? {}),
+  };
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   const res = await fetch(`${BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
     ...init,
+    headers,
   });
   if (!res.ok) {
     let message = `HTTP ${res.status}`;
@@ -27,13 +71,19 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // ignore parse errors
     }
-    throw new Error(message);
+    throw new ApiError(res.status, message);
   }
   return res.json() as Promise<T>;
 }
 
 export const api = {
   health: () => request<HealthStatus>('/health'),
+  me: () => request<AuthActor>('/auth/me'),
+  login: (email: string, password: string) =>
+    request<LoginResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
   dashboard: () => request<DashboardData>('/dashboard'),
   resources: () => request<{ resources: ResourceRow[] }>('/resources'),
   findings: (params?: { severity?: string; status?: string; search?: string }) => {
@@ -66,8 +116,11 @@ export const api = {
   scans: () => request<{ scans: ScanRecord[] }>('/scans'),
   scanDiff: (base: string, target: string) =>
     request<ScanDiffResult>(`/scans/diff?base=${encodeURIComponent(base)}&target=${encodeURIComponent(target)}`),
-  importScan: (report: unknown) =>
-    request<ScanRecord>('/scans/import', { method: 'POST', body: JSON.stringify({ report }) }),
+  importScan: (report: unknown, confirmResolveMissing = false) =>
+    request<ScanRecord>('/scans/import', {
+      method: 'POST',
+      body: JSON.stringify({ report, confirm_resolve_missing: confirmResolveMissing }),
+    }),
   importCleanDemo: () => request<ScanRecord>('/scans/import-clean-demo', { method: 'POST' }),
   triggerLiveScan: () => request<ScanRecord>('/scans', { method: 'POST', body: JSON.stringify({}) }),
   exportReport: (format: 'markdown' | 'json') =>

@@ -9,7 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 
-from backend.routes import ai, findings, health, reporting, scans
+from backend.routes import ai, auth, findings, health, reporting, scans
 from backend.services.scan_service import ingest_scan_report
 from core.config import REPO_ROOT, get_settings
 from database import database as db_mod
@@ -31,7 +31,13 @@ def bootstrap_data() -> None:
                     path = fixtures_dir / filename
                     if path.exists():
                         payload = json.loads(path.read_text(encoding="utf-8"))
-                        ingest_scan_report(db, payload, actor="seed-bootstrap")
+                        ingest_scan_report(
+                            db,
+                            payload,
+                            actor="seed-bootstrap",
+                            source_type="seed_fixture",
+                            allow_resolve=True,
+                        )
 
 
 @asynccontextmanager
@@ -63,6 +69,7 @@ def create_app() -> FastAPI:
 
     prefix = "/api/v1"
     app.include_router(health.router, prefix=prefix)
+    app.include_router(auth.router, prefix=prefix)
     app.include_router(scans.router, prefix=prefix)
     app.include_router(findings.router, prefix=prefix)
     app.include_router(ai.router, prefix=prefix)

@@ -29,6 +29,7 @@ class V1ScanMetadata(BaseModel):
     severity_counts: dict[str, int] = Field(default_factory=dict)
     partial_errors: list[str] | None = None
     fixture_source: str | None = None
+    buckets_scanned: list[str] | None = None
 
 
 class V1Finding(BaseModel):
@@ -96,6 +97,8 @@ class NormalizedScanV2(BaseModel):
     total_findings: int
     severity_counts: dict[str, int]
     status: Literal["COMPLETED", "PARTIAL_ERROR", "FAILED"]
+    source_type: Literal["live_gcp", "imported_json", "seed_fixture"] = "imported_json"
+    buckets_scanned: list[str] = Field(default_factory=list)
     partial_errors: list[str] = Field(default_factory=list)
     fixture_source: str | None = None
     findings: list[NormalizedFindingV2] = Field(default_factory=list)

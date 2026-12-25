@@ -41,10 +41,18 @@ def ingest_scan_report(
     db: Session,
     raw_report: dict[str, Any],
     actor: str = "system",
+    source_type: str = "imported_json",
+    allow_resolve: bool = False,
 ) -> Scan:
-    """Validate, normalize, diff, and persist a v1 scan JSON report transactionally."""
+    """Validate, normalize, diff, and persist a v1 scan JSON report transactionally.
+
+    Safety rule: Imported JSON reports NEVER auto-resolve existing open findings unless
+    `allow_resolve=True` is explicitly passed by an ADMIN. Live GCP scans only resolve
+    absent findings when `status == COMPLETED` and `buckets_scanned` is non-empty
+    (preventing silent enumeration failures from wiping findings to 0).
+    """
     seed_compliance_controls(db)
-    norm: NormalizedScanV2 = normalize_v1_report(raw_report)
+    norm: NormalizedScanV2 = normalize_v1_report(raw_report, source_type=source_type)
     ensure_project(db, norm.project_id)
 
     scan = Scan(
@@ -56,7 +64,7 @@ def ingest_scan_report(
         total_findings=norm.total_findings,
         severity_counts=norm.severity_counts,
         partial_errors=norm.partial_errors,
-        fixture_source=norm.fixture_source,
+        fixture_source=norm.fixture_source or source_type,
         started_at=norm.started_at,
         completed_at=_utcnow(),
     )
@@ -96,10 +104,14 @@ def ingest_scan_report(
             seen_resources[f.resource_id] = res
     db.flush()
 
+    has_open = any(st not in ("RESOLVED", "ACCEPTED_RISK") for st in existing_by_fp.values())
+    live_coverage_ok = source_type != "live_gcp" or not has_open or len(norm.buckets_scanned) > 0
+    can_resolve = allow_resolve and (norm.status == "COMPLETED") and live_coverage_ok
+
     transitions = compute_scan_diff(
         existing_by_fp=existing_by_fp,
         current_fps=current_by_fp.keys(),
-        scan_completed_cleanly=(norm.status == "COMPLETED"),
+        scan_completed_cleanly=can_resolve,
     )
 
     for diff in transitions:
@@ -178,13 +190,15 @@ def ingest_scan_report(
     db.add(
         AuditLog(
             actor=actor,
-            action="SCAN_INGESTED",
+            action="SCAN_IMPORT_FORCE_RESOLVE" if (source_type == "imported_json" and can_resolve) else "SCAN_INGESTED",
             target_type="scan",
             target_id=scan.scan_id,
             metadata_json={
                 "project_id": scan.project_id,
                 "total_findings": scan.total_findings,
                 "status": scan.status,
+                "source_type": source_type,
+                "allow_resolve": can_resolve,
                 "fixture_source": scan.fixture_source,
             },
         )
@@ -196,7 +210,7 @@ def ingest_scan_report(
 
 def trigger_live_scan(db: Session, project_id: str, actor: str, min_severity: str = "LOW") -> Scan:
     report = run_live_storage_scan(project_id, min_severity=min_severity)
-    return ingest_scan_report(db, report, actor=actor)
+    return ingest_scan_report(db, report, actor=actor, source_type="live_gcp", allow_resolve=True)
 
 
 def diff_two_scans(db: Session, base_scan_id: str, target_scan_id: str) -> dict[str, Any]:

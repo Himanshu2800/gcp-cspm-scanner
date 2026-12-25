@@ -26,6 +26,10 @@ class TriggerScanRequest(BaseModel):
 
 class ImportScanRequest(BaseModel):
     report: dict[str, Any] = Field(description="Structured v1 JSON scan report")
+    confirm_resolve_missing: bool = Field(
+        default=False,
+        description="Explicit ADMIN confirmation required to mark absent open findings RESOLVED from an imported file.",
+    )
 
 
 def _serialize_scan(s: Scan) -> dict[str, Any]:
@@ -79,10 +83,16 @@ def start_scan(
 def import_scan(
     req: ImportScanRequest,
     db: Session = Depends(get_db),
-    actor: Actor = Depends(require_role("ANALYST")),
+    actor: Actor = Depends(require_role("ADMIN")),
 ):
     try:
-        scan = ingest_scan_report(db, req.report, actor=actor.subject)
+        scan = ingest_scan_report(
+            db,
+            req.report,
+            actor=actor.subject,
+            source_type="imported_json",
+            allow_resolve=req.confirm_resolve_missing,
+        )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"Invalid v1 scan report: {exc}") from exc
     return _serialize_scan(scan)
@@ -91,13 +101,15 @@ def import_scan(
 @router.post("/import-clean-demo")
 def import_clean_demo_fixture(
     db: Session = Depends(get_db),
-    actor: Actor = Depends(require_role("ANALYST")),
+    actor: Actor = Depends(require_role("ADMIN")),
 ):
+    if not get_settings().seed_sample_fixtures:
+        raise HTTPException(status_code=403, detail="Sample fixture imports are disabled when SEED_SAMPLE_FIXTURES=false.")
     fixture_path = REPO_ROOT / "tests" / "fixtures" / "scan_clean_0_findings.json"
     if not fixture_path.exists():
         raise HTTPException(status_code=404, detail="Clean demo fixture not found.")
     report = json.loads(fixture_path.read_text(encoding="utf-8"))
-    scan = ingest_scan_report(db, report, actor=actor.subject)
+    scan = ingest_scan_report(db, report, actor=actor.subject, source_type="seed_fixture", allow_resolve=True)
     return _serialize_scan(scan)
 
 

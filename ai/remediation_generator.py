@@ -1,4 +1,4 @@
-"""Human-reviewed remediation draft generator (never auto-executes on GCP)."""
+"""Human-reviewed remediation draft generator (builds commands strictly from templates)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from ai.llm_client import LLMClient, get_llm_client
 from ai.prompt_templates import PROMPT_VERSION, REMEDIATION_SYSTEM_PROMPT, build_finding_prompt
 from ai.response_validator import ValidationResult, validate_remediation_proposal
 from core.finding_schema import AIRemediationProposal, RemediationCommand
+from core.remediation_templates import build_canonical_remediation
 from rag.vector_store import RetrievedChunk
 
 TERRAFORM_HINTS = {
@@ -30,14 +31,30 @@ IMPACT_NOTES = {
 }
 
 
+def _template_command(finding: dict[str, Any]) -> RemediationCommand:
+    bucket = finding["resource_name"]
+    project_id = finding["project_id"]
+    check_id = finding["check_id"]
+    evidence = finding.get("evidence") or {}
+    cmd = build_canonical_remediation(
+        check_id=check_id,
+        bucket_name=bucket,
+        project_id=project_id,
+        evidence=evidence,
+    )
+    return RemediationCommand(
+        purpose=f"Remediate {check_id} on {bucket}",
+        command=cmd,
+        is_destructive=False,
+        operational_impact=IMPACT_NOTES.get(check_id, "Review operational dependencies before applying."),
+    )
+
+
 def _offline_remediation(finding: dict[str, Any]) -> AIRemediationProposal:
     bucket = finding["resource_name"]
     project_id = finding["project_id"]
     check_id = finding["check_id"]
     target_uri = f"gs://{bucket}"
-    cmd = finding["static_remediation"].strip()
-    if not cmd.startswith("gcloud storage buckets "):
-        cmd = f"gcloud storage buckets describe {target_uri} --project={project_id}"
 
     return AIRemediationProposal(
         finding_fingerprint=finding["fingerprint"],
@@ -47,14 +64,7 @@ def _offline_remediation(finding: dict[str, Any]) -> AIRemediationProposal:
         prompt_version=PROMPT_VERSION,
         requires_human_approval=True,
         auto_execute_allowed=False,
-        cli_commands=[
-            RemediationCommand(
-                purpose=f"Remediate {check_id} on {bucket}",
-                command=cmd,
-                is_destructive=False,
-                operational_impact=IMPACT_NOTES.get(check_id, "Review operational dependencies before applying."),
-            )
-        ],
+        cli_commands=[_template_command(finding)],
         terraform_snippet=TERRAFORM_HINTS.get(check_id, "Reconcile bucket configuration in Terraform and verify with `terraform plan`."),
         rollback_note="Capture current IAM/bucket metadata JSON before applying changes so state can be restored if workloads break.",
         verification_steps=[
@@ -72,6 +82,7 @@ def generate_remediation(
 ) -> tuple[AIRemediationProposal, ValidationResult]:
     ctx = build_finding_context(finding, kb_chunks)
     client = llm_client if llm_client is not None else get_llm_client()
+    canonical_cmd = _template_command(finding)
 
     if client is not None:
         prompt = build_finding_prompt(ctx.serialized_json, ctx.kb_text)
@@ -80,9 +91,24 @@ def generate_remediation(
             user_prompt=prompt,
             schema=AIRemediationProposal,
         )
+        # Validate LLM output strictly before replacing commands with canonical templates.
+        llm_check = validate_remediation_proposal(
+            proposal,
+            expected_fingerprint=finding["fingerprint"],
+            expected_bucket_name=finding["resource_name"],
+            expected_project_id=finding["project_id"],
+            allowed_check_id=finding["check_id"],
+        )
         proposal.provider = client.provider_name
         proposal.model = client.model_name
         proposal.prompt_version = PROMPT_VERSION
+        proposal.target_resource = f"gs://{finding['resource_name']}"
+        proposal.requires_human_approval = True
+        proposal.auto_execute_allowed = False
+        # Always build final surfaced CLI commands from trusted deterministic templates.
+        proposal.cli_commands = [canonical_cmd]
+        if not llm_check.passed:
+            return proposal, llm_check
     else:
         proposal = _offline_remediation(ctx.payload)
 
@@ -90,5 +116,7 @@ def generate_remediation(
         proposal,
         expected_fingerprint=finding["fingerprint"],
         expected_bucket_name=finding["resource_name"],
+        expected_project_id=finding["project_id"],
+        allowed_check_id=finding["check_id"],
     )
     return proposal, validation
