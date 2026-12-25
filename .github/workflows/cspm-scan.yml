@@ -1,0 +1,38 @@
+name: CSPM Security Scan (Workload Identity Federation)
+
+on:
+  schedule:
+    - cron: "0 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install scanner dependencies
+        run: pip install -r requirements-scanner.txt
+      - name: Authenticate to GCP via Workload Identity Federation (no JSON key file)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_SCANNER_SA }}
+      - name: Run deterministic CSPM scan
+        run: |
+          python scanners/gcp_storage_scanner.py \
+            --project ${{ secrets.GCP_PROJECT_ID }} \
+            --output findings.json \
+            --min-severity HIGH
+      - name: Upload findings artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cspm-findings
+          path: findings.json
