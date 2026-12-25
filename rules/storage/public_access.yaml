@@ -1,0 +1,23 @@
+service: storage
+rules:
+  - check_id: PUBLIC_IAM_ALL_USERS
+    severity: CRITICAL
+    legacy_cis_control: CIS-GCP-5.1
+    control_id: CIS-GCP-5.1
+    category: PUBLIC_ACCESS
+    title: "Bucket IAM grants public access via 'allUsers'"
+    rationale: Anonymous internet users can access objects depending on granted role permissions.
+  - check_id: PUBLIC_IAM_ALL_AUTH_USERS
+    severity: HIGH
+    legacy_cis_control: CIS-GCP-5.1
+    control_id: CIS-GCP-5.1
+    category: PUBLIC_ACCESS
+    title: "Bucket IAM grants broad access via 'allAuthenticatedUsers'"
+    rationale: Any Google account holder on the internet can access the bucket.
+  - check_id: LEGACY_ACL_PUBLIC
+    severity: HIGH
+    legacy_cis_control: CIS-GCP-5.2
+    control_id: CIS-GCP-5.2
+    category: PUBLIC_ACCESS
+    title: "Legacy default object ACL grants public access"
+    rationale: Legacy ACLs bypass IAM-only governance when Uniform Bucket-Level Access is disabled.
